@@ -1,0 +1,207 @@
+-- PHASE 1: CREATE TABLES
+
+create table department(
+    dno int primary key,
+    dname varchar(50) not null,
+    mgrssn char(9),
+    mgrstartdate date
+);
+
+create table employee(
+    ssn char(9) primary key,
+    name varchar(100) not null,
+    address varchar(255),
+    sex char(1),
+    salary decimal(10,2),
+    superssn char(9),
+    dno int
+);
+
+create table project(
+    pno int primary key,
+    pname varchar(50) not null,
+    plocation varchar(100),
+    dno int,
+    foreign key(dno) references department(dno)
+);
+
+create table dlocation(
+    dno int,
+    dloc varchar(100),
+    primary key(dno, dloc),
+    foreign key(dno) references department(dno)
+);
+
+create table works_on(
+    ssn char(9),
+    pno int,
+    hours decimal(4,1),
+    primary key(ssn, pno),
+    foreign key(ssn) references employee(ssn),
+    foreign key(pno) references project(pno)
+);
+
+
+-- PHASE 2: ADD FOREIGN KEY CONSTRAINTS
+
+alter table department
+add constraint fk_dept_mgr
+foreign key(mgrssn) references employee(ssn);
+
+alter table employee
+add constraint fk_emp_supervisor
+foreign key(superssn) references employee(ssn);
+
+alter table employee
+add constraint fk_emp_dept
+foreign key(dno) references department(dno);
+
+desc department;
+desc employee;
+desc project;
+desc dlocation;
+desc works_on;
+
+
+-- PHASE 3: INSERT RECORDS
+
+insert into department values
+(1, 'Accounts', NULL, '2020-01-15'),
+(5, 'Research', NULL, '2018-05-10'),
+(2, 'Operations', NULL, '2021-03-01');
+
+select * from department;
+
+
+insert into employee values
+('123456789', 'Rajesh Scott', 'MG Road, Bengaluru', 'M', 750000, NULL, 1),
+('987654321', 'Priya Sharma', 'Koramangala, Bengaluru', 'F', 620000, '123456789', 1),
+('456123789', 'Amit Scott', 'Bandra West, Mumbai', 'M', 580000, NULL, 5),
+('111222333', 'Rohan Verma', 'Connaught Place, New Delhi', 'M', 650000, '456123789', 5),
+('222333444', 'Ananya Iyer', 'T. Nagar, Chennai', 'F', 710000, NULL, 5),
+('333444555', 'Vikram Patel', 'Satellite, Ahmedabad', 'M', 450000, '222333444', 5),
+('444555666', 'Neha Gupta', 'Park Street, Kolkata', 'F', 620000, '222333444', 5),
+('555666777', 'Siddharth Rao', 'Banjara Hills, Hyderabad', 'M', 800000, '222333444', 5);
+
+select * from employee;
+
+
+-- UPDATE DEPARTMENT MANAGERS
+
+update department
+set mgrssn = '123456789', mgrstartdate = '2020-01-15'
+where dno = 1;
+
+update department
+set mgrssn = '222333444', mgrstartdate = '2019-06-20'
+where dno = 5;
+
+update department
+set mgrssn = '456123789', mgrstartdate = '2022-02-10'
+where dno = 2;
+
+select * from department;
+
+
+insert into project values
+(101, 'IoT', 'Bengaluru', 5),
+(102, 'CloudMigration', 'Hyderabad', 5),
+(103, 'FinancialAudit', 'Mumbai', 1);
+
+select * from project;
+
+
+insert into dlocation values
+(1, 'Mumbai'),
+(5, 'Bengaluru'),
+(5, 'Hyderabad');
+
+select * from dlocation;
+
+
+insert into works_on values
+('456123789', 101, 20.0),
+('111222333', 101, 35.0),
+('111222333', 102, 10.0),
+('987654321', 103, 40.0),
+('222333444', 101, 15.0),
+('222333444', 102, 25.0);
+
+select * from works_on;
+
+
+-- QUESTION 3.1
+-- Projects involving an employee named Scott
+-- either as a worker or department manager
+
+select p.pno
+from project p
+join department d on p.dno = d.dno
+join employee m on d.mgrssn = m.ssn
+where m.name like '%Scott'
+
+union
+
+select w.pno
+from works_on w
+join employee e on w.ssn = e.ssn
+where e.name like '%Scott';
+
+
+-- QUESTION 3.2
+-- Show salaries after a 10% raise for IoT workers
+
+select distinct
+e.ssn,
+e.name,
+e.salary as current_salary,
+e.salary + (e.salary * 0.10) as updated_salary
+from employee e
+join works_on w on e.ssn = w.ssn
+join project p on w.pno = p.pno
+where p.pname = 'IoT';
+
+
+-- QUESTION 3.3
+-- Salary statistics of Accounts department
+
+select
+sum(e.salary) as total_salary,
+max(e.salary) as maximum_salary,
+min(e.salary) as minimum_salary,
+avg(e.salary) as average_salary
+from employee e
+join department d on e.dno = d.dno
+where d.dname = 'Accounts';
+
+
+-- QUESTION 3.4
+-- Employees working on all projects of department 5
+
+select e.name
+from employee e
+where not exists
+(
+    select *
+    from project p
+    where p.dno = 5
+    and not exists
+    (
+        select *
+        from works_on w
+        where w.ssn = e.ssn
+        and w.pno = p.pno
+    )
+);
+
+
+-- QUESTION 3.5
+-- Departments having more than 5 employees
+-- and their count of employees earning above 600000
+
+select dno,
+count(case when salary > 600000 then 1 end)
+as high_earners_count
+from employee
+group by dno
+having count(*) > 5;
